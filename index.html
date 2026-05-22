@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RomâN Chat</title>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial;
+}
+
+body{
+background:#111b21;
+color:white;
+height:100vh;
+display:flex;
+flex-direction:column;
+}
+
+.header{
+background:#202c33;
+padding:15px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.logo{
+font-size:20px;
+font-weight:bold;
+color:#25d366;
+}
+
+.status{
+font-size:12px;
+color:#9ca7ad;
+}
+
+.chat-box{
+flex:1;
+overflow-y:auto;
+padding:10px;
+background:#0b141a;
+display:none;
+}
+
+.message{
+max-width:75%;
+padding:10px 14px;
+margin:8px 0;
+border-radius:10px;
+word-wrap:break-word;
+}
+
+.sent{
+background:#005c4b;
+margin-left:auto;
+}
+
+.received{
+background:#202c33;
+}
+
+.input-area{
+display:none;
+padding:10px;
+background:#202c33;
+gap:10px;
+}
+
+.input-area input{
+flex:1;
+padding:12px;
+border:none;
+border-radius:30px;
+outline:none;
+}
+
+.input-area button{
+width:50px;
+height:50px;
+border:none;
+border-radius:50%;
+background:#25d366;
+font-size:20px;
+}
+
+.login-page{
+padding:20px;
+}
+
+.login-page input{
+width:100%;
+padding:15px;
+margin-top:10px;
+border:none;
+border-radius:10px;
+outline:none;
+}
+
+.login-page button{
+width:100%;
+padding:15px;
+margin-top:10px;
+border:none;
+border-radius:10px;
+background:#25d366;
+font-size:18px;
+font-weight:bold;
+}
+
+.center{
+text-align:center;
+margin-top:40px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<div>
+<div class="logo">Roman Chat</div>
+<div class="status" id="status">Offline</div>
+</div>
+<div>⋮</div>
+</div>
+
+<!-- LOGIN PAGE -->
+<div class="login-page" id="loginPage">
+
+<h2 class="center">Phone Login</h2>
+
+<input type="text" id="phone" placeholder="+8801XXXXXXXXX">
+
+<div id="recaptcha-container" style="margin-top:15px;"></div>
+
+<button onclick="sendOTP()">Send OTP</button>
+
+<input type="text" id="otp" placeholder="Enter OTP">
+
+<button onclick="verifyOTP()">Verify OTP</button>
+
+</div>
+
+<!-- CHAT -->
+<div class="chat-box" id="chatBox"></div>
+
+<!-- INPUT -->
+<div class="input-area" id="inputArea">
+<input type="text" id="messageInput" placeholder="Type message...">
+<button onclick="sendMessage()">➤</button>
+</div>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+
+<script>
+
+/* =========================
+   FIREBASE CONFIG
+========================= */
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAPMSqY2NE4T93Bv805p2jbUisivoqLg2A",
+  authDomain: "roman-chat-d1172.firebaseapp.com",
+  databaseURL: "https://roman-chat-d1172-default-rtdb.firebaseio.com",
+  projectId: "roman-chat-d1172",
+  storageBucket: "roman-chat-d1172.firebasestorage.app",
+  messagingSenderId: "258447374635",
+  appId: "1:258447374635:web:cfa589ba918980940fad6e",
+  measurementId: "G-JQ77S4EYRQ"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+/* =========================
+   RECAPTCHA
+========================= */
+
+window.recaptchaVerifier =
+new firebase.auth.RecaptchaVerifier(
+'recaptcha-container',
+{
+'size':'normal'
+}
+);
+
+/* =========================
+   SEND OTP
+========================= */
+
+function sendOTP(){
+
+const phone =
+document.getElementById('phone').value;
+
+firebase.auth()
+.signInWithPhoneNumber(
+phone,
+window.recaptchaVerifier
+)
+
+.then(function(confirmationResult){
+
+window.confirmationResult =
+confirmationResult;
+
+alert("OTP Sent");
+
+})
+
+.catch(function(error){
+
+alert(error.message);
+
+});
+
+}
+
+/* =========================
+   VERIFY OTP
+========================= */
+
+function verifyOTP(){
+
+const otp =
+document.getElementById('otp').value;
+
+confirmationResult.confirm(otp)
+
+.then(function(result){
+
+const user = result.user;
+
+localStorage.setItem(
+'userPhone',
+user.phoneNumber
+);
+
+showChat();
+
+alert("Login Success");
+
+})
+
+.catch(function(error){
+
+alert("Wrong OTP");
+
+});
+
+}
+
+/* =========================
+   SHOW CHAT
+========================= */
+
+function showChat(){
+
+document.getElementById(
+'loginPage'
+).style.display='none';
+
+document.getElementById(
+'chatBox'
+).style.display='block';
+
+document.getElementById(
+'inputArea'
+).style.display='flex';
+
+document.getElementById(
+'status'
+).innerText='Online';
+
+loadMessages();
+
+}
+
+/* =========================
+   MESSAGE SYSTEM
+========================= */
+
+function currentTime(){
+
+let d = new Date();
+
+let h = d.getHours();
+
+let m = d.getMinutes();
+
+if(m < 10){
+m='0'+m;
+}
+
+return h + ':' + m;
+
+}
+
+function createMessage(type,text,time){
+
+let div =
+document.createElement('div');
+
+div.className =
+'message ' + type;
+
+div.innerHTML =
+text +
+'<div style="font-size:10px;margin-top:5px;">'
++ time +
+'</div>';
+
+document.getElementById(
+'chatBox'
+).appendChild(div);
+
+document.getElementById(
+'chatBox'
+).scrollTop =
+document.getElementById(
+'chatBox'
+).scrollHeight;
+
+}
+
+function saveMessage(type,text,time){
+
+let msgs =
+JSON.parse(
+localStorage.getItem('msgs')
+) || [];
+
+msgs.push({
+type,text,time
+});
+
+localStorage.setItem(
+'msgs',
+JSON.stringify(msgs)
+);
+
+}
+
+function loadMessages(){
+
+let msgs =
+JSON.parse(
+localStorage.getItem('msgs')
+) || [];
+
+document.getElementById(
+'chatBox'
+).innerHTML='';
+
+msgs.forEach(msg=>{
+
+createMessage(
+msg.type,
+msg.text,
+msg.time
+);
+
+});
+
+}
+
+function sendMessage(){
+
+let input =
+document.getElementById(
+'messageInput'
+);
+
+let text =
+input.value.trim();
+
+if(text===''){
+return;
+}
+
+let time =
+currentTime();
+
+createMessage(
+'sent',
+text,
+time
+);
+
+saveMessage(
+'sent',
+text,
+time
+);
+
+input.value='';
+
+setTimeout(()=>{
+
+createMessage(
+'received',
+'Received ✅',
+currentTime()
+);
+
+saveMessage(
+'received',
+'Received ✅',
+currentTime()
+);
+
+},1000);
+
+}
+
+/* =========================
+   AUTO LOGIN
+========================= */
+
+if(localStorage.getItem('userPhone')){
+
+showChat();
+
+}
+
+</script>
+
+</body>
+</html>
